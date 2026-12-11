@@ -1,0 +1,11 @@
+.DS_Store
+.build/
+*.xcodeproj
+xcuserdata/
+DerivedData/
+*.dmg
+*.iso
+*.sparseimage
+*.sparsebundle
+work/
+dist/
