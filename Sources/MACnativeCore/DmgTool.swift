@@ -11,7 +11,7 @@ enum DmgTool {
     // MARK: - Montage
 
     static func attachReadOnly(url: URL) throws -> MountedVolume {
-        let result = Shell.runOrThrow(
+        let result = try Shell.runOrThrow(
             "/usr/bin/hdiutil",
             ["attach", url.path, "-readonly", "-nobrowse", "-plist"],
             "montage de \(url.lastPathComponent)"
@@ -22,7 +22,7 @@ enum DmgTool {
     /// Monte une image avec un fichier « shadow » : les modifications sont
     /// écrites dans le shadow, ce qui permet de patcher une image normalement en lecture seule.
     static func attachWithShadow(url: URL, shadowPath: String) throws -> MountedVolume {
-        let result = Shell.runOrThrow(
+        let result = try Shell.runOrThrow(
             "/usr/bin/hdiutil",
             ["attach", url.path, "-readwrite", "-nobrowse", "-shadow", shadowPath, "-plist"],
             "montage avec shadow de \(url.lastPathComponent)"

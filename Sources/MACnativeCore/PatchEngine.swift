@@ -6,11 +6,11 @@ import Foundation
 /// modifie l'installateur AVANT l'installation : les vérifications de board-id,
 /// de modèle, d'architecture (x86_64 / i386) et de RAM sont neutralisées directement
 /// dans les fichiers d'installation, puis l'installateur traduit est exporté.
-final class PatchEngine {
+public final class PatchEngine {
 
     // MARK: - Types
 
-    enum Step: String, CaseIterable, Identifiable {
+    public enum Step: String, CaseIterable, Identifiable {
         case preparation
         case hardwareChecks
         case installInfo
@@ -18,9 +18,9 @@ final class PatchEngine {
         case architecture
         case finalisation
 
-        var id: String { rawValue }
+        public var id: String { rawValue }
 
-        var displayName: String {
+        public var displayName: String {
             switch self {
             case .preparation: return "Préparation de la copie de travail"
             case .hardwareChecks: return "Neutralisation des vérifications matérielles (board-id, modèle, RAM)"
@@ -32,20 +32,20 @@ final class PatchEngine {
         }
     }
 
-    struct Progress {
-        let step: Step
-        let fraction: Double
-        let message: String
+    public struct Progress {
+        public let step: Step
+        public let fraction: Double
+        public let message: String
     }
 
-    struct Report {
-        let version: MacOSVersion
-        let machine: MachineProfile
-        let translatedAppURL: URL
-        let changes: [String]
+    public struct Report {
+        public let version: MacOSVersion
+        public let machine: MachineProfile
+        public let translatedAppURL: URL
+        public let changes: [String]
     }
 
-    typealias ProgressHandler = (Progress) -> Void
+    public typealias ProgressHandler = (Progress) -> Void
 
     // MARK: - Propriétés
 
@@ -55,9 +55,9 @@ final class PatchEngine {
     private var changes: [String] = []
 
     /// Copie de travail de l'installateur, progressivement traduite.
-    private(set) var translatedAppURL: URL!
+    public private(set) var translatedAppURL: URL!
 
-    init(installer: InstallerSource, machine: MachineProfile, workDirectory: URL) {
+    public init(installer: InstallerSource, machine: MachineProfile, workDirectory: URL) {
         self.installer = installer
         self.machine = machine
         self.workDirectory = workDirectory
@@ -65,7 +65,7 @@ final class PatchEngine {
 
     // MARK: - Pipeline
 
-    func translate(onProgress: @escaping ProgressHandler) throws -> Report {
+    public func translate(onProgress: @escaping ProgressHandler) throws -> Report {
         try FileManager.default.createDirectory(at: workDirectory, withIntermediateDirectories: true)
 
         try runStep(.preparation, onProgress) { try self.prepareWorkingCopy() }
@@ -74,6 +74,10 @@ final class PatchEngine {
         try runStep(.platformSupport, onProgress) { try self.patchPlatformSupport() }
         try runStep(.architecture, onProgress) { try self.patchArchitectureChecks() }
         try runStep(.finalisation, onProgress) { try self.finalise() }
+
+        // Les étapes affichent leur fraction au démarrage : on clôt explicitement
+        // à 100 % pour que la progression atteigne bien son terme.
+        onProgress(Progress(step: .finalisation, fraction: 1.0, message: "Traduction terminée"))
 
         return Report(
             version: installer.version,
@@ -285,15 +289,13 @@ final class PatchEngine {
                 touched = true
             }
 
-            if let existing = dict["MachineSupported"] {
-                if var inner = existing as? [String: Any] {
+            if var inner = dict["MachineSupported"] as? [String: Any] {
+                if inner[machine.modelIdentifier] == nil {
                     inner[machine.modelIdentifier] = true
                     dict["MachineSupported"] = inner
-                } else {
-                    dict["MachineSupported"] = true
+                    touched = true
                 }
-                touched = true
-            } else {
+            } else if dict["MachineSupported"] as? Bool != true {
                 dict["MachineSupported"] = true
                 touched = true
             }
@@ -350,9 +352,12 @@ final class PatchEngine {
             }
             guard var dict = PlistPatcher.loadDictionary(at: platformURL.path) else { continue }
 
-            PlistPatcher.appendToArray(&dict, key: "SupportedBoardIDs", value: boardID)
-            PlistPatcher.appendToArray(&dict, key: "SupportedModelIdentifiers", value: machine.modelIdentifier)
+            var changed = false
+            if PlistPatcher.appendToArray(&dict, key: "SupportedBoardIDs", value: boardID) { changed = true }
+            if PlistPatcher.appendToArray(&dict, key: "SupportedModelIdentifiers", value: machine.modelIdentifier) { changed = true }
 
+            // Board-id déjà présent : inutile de réassembler une image de plusieurs Go.
+            guard changed else { continue }
             guard PlistPatcher.saveDictionary(dict, to: platformURL.path) else { continue }
 
             let flattened = workDirectory.appendingPathComponent("platform-patched-\(image.lastPathComponent)")

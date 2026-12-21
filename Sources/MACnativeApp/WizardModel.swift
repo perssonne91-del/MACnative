@@ -1,6 +1,7 @@
 import AppKit
 import Foundation
 import SwiftUI
+import MACnativeCore
 
 /// État global de l'assistant MACnative (4 étapes).
 @MainActor

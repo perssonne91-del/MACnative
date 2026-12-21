@@ -1,13 +1,13 @@
 import Foundation
 
 /// Découverte des disques amovibles (clés USB) via `diskutil list -plist`.
-struct USBTarget: Identifiable, Hashable {
-    let id: String            // ex. disk2
-    let name: String          // ex. "SanDisk Cruzer"
-    let sizeBytes: UInt64
-    let isRemovable: Bool
+public struct USBTarget: Identifiable, Hashable {
+    public let id: String            // ex. disk2
+    public let name: String          // ex. "SanDisk Cruzer"
+    public let sizeBytes: UInt64
+    public let isRemovable: Bool
 
-    static func listRemovableDisks() -> [USBTarget] {
+    public static func listRemovableDisks() -> [USBTarget] {
         let result = Shell.run("/usr/sbin/diskutil", ["list", "-plist"])
         guard let data = result.standardOutput.data(using: .utf8),
               let plist = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil),
@@ -37,11 +37,8 @@ struct USBTarget: Identifiable, Hashable {
         return targets
     }
 
-    var sizeDescription: String {
+    public var sizeDescription: String {
         let gb = Double(sizeBytes) / 1_000_000_000.0
         return String(format: "%.0f Go", gb)
     }
-
-    /// Dossiers jamais proposés comme cible d'effacement.
-    static let forbiddenDiskPrefixes = ["/dev/disk0", "/dev/disk1"]
 }
