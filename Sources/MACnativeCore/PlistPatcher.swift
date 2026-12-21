@@ -30,15 +30,19 @@ enum PlistPatcher {
     // MARK: - Helpers génériques
 
     /// Ajoute une valeur à un tableau plist identifié par `key`, sans doublon.
-    static func appendToArray(_ dict: inout [String: Any], key: String, value: Any) {
+    /// Renvoie `true` si le dictionnaire a réellement été modifié.
+    @discardableResult
+    static func appendToArray(_ dict: inout [String: Any], key: String, value: Any) -> Bool {
         if var array = dict[key] as? [Any] {
-            if !array.contains(where: { String(describing: $0) == String(describing: value) }) {
-                array.append(value)
+            guard !array.contains(where: { String(describing: $0) == String(describing: value) }) else {
+                return false
             }
+            array.append(value)
             dict[key] = array
-        } else {
-            dict[key] = [value]
+            return true
         }
+        dict[key] = [value]
+        return true
     }
 
     /// Ajoute une entrée dans un dictionnaire imbriqué identifié par `key`.

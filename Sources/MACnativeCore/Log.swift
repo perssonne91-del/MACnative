@@ -1,22 +1,26 @@
 import Foundation
 
 /// Journalisation simple : console + fichier dans ~/Library/Logs/MACnative.log
-final class Log {
+public final class Log {
     static let shared = Log()
 
     private(set) var lines: [String] = []
     private let queue = DispatchQueue(label: "fr.macnative.log")
 
     static var logFileURL: URL {
-        let logs = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask).first!
+        let fallbackDirectory = FileManager.default.temporaryDirectory
             .appendingPathComponent("Logs", isDirectory: true)
+        guard let logs = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask).first else {
+            try? FileManager.default.createDirectory(at: fallbackDirectory, withIntermediateDirectories: true)
+            return fallbackDirectory.appendingPathComponent("MACnative.log")
+        }
         try? FileManager.default.createDirectory(at: logs, withIntermediateDirectories: true)
         return logs.appendingPathComponent("MACnative.log")
     }
 
-    static func info(_ message: String)    { shared.append("INFO", message) }
-    static func warn(_ message: String)    { shared.append("AVERT", message) }
-    static func error(_ message: String)   { shared.append("ERREUR", message) }
+    public static func info(_ message: String)    { shared.append("INFO", message) }
+    public static func warn(_ message: String)    { shared.append("AVERT", message) }
+    public static func error(_ message: String)   { shared.append("ERREUR", message) }
 
     private func append(_ level: String, _ message: String) {
         queue.async { [weak self] in
@@ -39,7 +43,7 @@ final class Log {
 }
 
 /// Erreurs métier de MACnative.
-enum MACnativeError: LocalizedError {
+public enum MACnativeError: LocalizedError {
     case commandFailed(context: String, detail: String)
     case invalidInstaller(String)
     case unsupportedVersion(String)
@@ -48,7 +52,7 @@ enum MACnativeError: LocalizedError {
     case unsafeTarget(String)
     case cancelled
 
-    var errorDescription: String? {
+    public var errorDescription: String? {
         switch self {
         case .commandFailed(let context, let detail):
             return "Échec : \(context)\n\(detail)"

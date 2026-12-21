@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import MACnativeCore
 
 struct ContentView: View {
     @StateObject private var model = WizardModel()

@@ -1,16 +1,16 @@
 import Foundation
 
 /// Version de macOS avec son nom commercial.
-struct MacOSVersion: CustomStringConvertible, Comparable {
-    let major: Int
-    let minor: Int
-    let patch: Int
+public struct MacOSVersion: CustomStringConvertible, Comparable {
+    public let major: Int
+    public let minor: Int
+    public let patch: Int
 
-    var description: String {
+    public var description: String {
         minor >= 0 ? "\(major).\(minor)" : "\(major)"
     }
 
-    var marketingName: String {
+    public var marketingName: String {
         switch (major, minor) {
         case (10, 13): return "High Sierra"
         case (10, 14): return "Mojave"
@@ -25,38 +25,45 @@ struct MacOSVersion: CustomStringConvertible, Comparable {
         }
     }
 
-    var fullDisplayName: String { "macOS \(marketingName) \(description)" }
+    public var fullDisplayName: String { "macOS \(marketingName) \(description)" }
 
     /// Ère d'installateur : avant Big Sur, l'installateur repose sur InstallESD.dmg ;
     /// à partir de Big Sur, il repose sur SharedSupport.dmg + InstallAssistant.pkg.
-    var isLegacyESDEra: Bool { major < 11 }
+    public var isLegacyESDEra: Bool { major < 11 }
 
     /// Big Sur (11) et plus récents.
-    var isModernEra: Bool { !isLegacyESDEra }
+    public var isModernEra: Bool { !isLegacyESDEra }
 
-    static func < (lhs: MacOSVersion, rhs: MacOSVersion) -> Bool {
+    public static func < (lhs: MacOSVersion, rhs: MacOSVersion) -> Bool {
         (lhs.major, lhs.minor, lhs.patch) < (rhs.major, rhs.minor, rhs.patch)
     }
 
-    static func parse(_ string: String) -> MacOSVersion? {
-        let parts = string.split(separator: ".").compactMap { Int($0) }
-        guard !parts.isEmpty else { return nil }
-        let major = parts[0]
-        let minor = parts.count > 1 ? parts[1] : -1
-        let patch = parts.count > 2 ? parts[2] : 0
+    public static func parse(_ string: String) -> MacOSVersion? {
+        let components = string.split(separator: ".")
+        guard !components.isEmpty else { return nil }
+        // Tous les composants doivent être numériques : les ignorer décalerait
+        // les positions (« 1a.2 » serait lu comme la version 2).
+        var numbers: [Int] = []
+        for component in components {
+            guard let number = Int(component) else { return nil }
+            numbers.append(number)
+        }
+        let major = numbers[0]
+        let minor = numbers.count > 1 ? numbers[1] : -1
+        let patch = numbers.count > 2 ? numbers[2] : 0
         return MacOSVersion(major: major, minor: minor, patch: patch)
     }
 }
 
 /// Installateur macOS fourni par l'utilisateur (.app, .dmg, .pkg).
-struct InstallerSource {
+public struct InstallerSource {
 
-    enum Kind: String, CustomStringConvertible {
+    public enum Kind: String, CustomStringConvertible {
         case appBundle = "Application Install macOS (.app)"
         case diskImage = "Image disque (.dmg / .iso)"
         case installAssistantPkg = "Paquet Apple InstallAssistant.pkg"
 
-        var description: String { rawValue }
+        public var description: String { rawValue }
     }
 
     enum Era {
@@ -68,16 +75,16 @@ struct InstallerSource {
         case raw
     }
 
-    let kind: Kind
-    let url: URL
-    let version: MacOSVersion
-    let build: String
-    let bundleName: String
+    public let kind: Kind
+    public let url: URL
+    public let version: MacOSVersion
+    public let build: String
+    public let bundleName: String
 
     /// Ère réelle (déterminée après ouverture éventuelle de l'image/paquet).
     var era: Era { resolveEra() }
 
-    static func inspect(at path: String) throws -> InstallerSource {
+    public static func inspect(at path: String) throws -> InstallerSource {
         let fileManager = FileManager.default
         var isDirectory: ObjCBool = false
         guard fileManager.fileExists(atPath: path, isDirectory: &isDirectory) else {

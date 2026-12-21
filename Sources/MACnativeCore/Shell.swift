@@ -19,24 +19,44 @@ enum Shell {
             return Result(exitCode: 127, standardOutput: "", standardError: "commande introuvable : \(launchPath)")
         }
 
+        // stdout/stderr sont redirigés vers des fichiers temporaires plutôt que des
+        // pipes : si le processus remplit le tampon d'un pipe que nous ne lisons pas
+        // encore, il se bloque — et nous avec lui en attendant sa sortie.
+        let fm = FileManager.default
+        let stdoutURL = fm.temporaryDirectory.appendingPathComponent("MACnative-shell-\(UUID().uuidString).out")
+        let stderrURL = fm.temporaryDirectory.appendingPathComponent("MACnative-shell-\(UUID().uuidString).err")
+        fm.createFile(atPath: stdoutURL.path, contents: nil)
+        fm.createFile(atPath: stderrURL.path, contents: nil)
+        defer {
+            try? fm.removeItem(at: stdoutURL)
+            try? fm.removeItem(at: stderrURL)
+        }
+
+        guard let stdoutHandle = try? FileHandle(forWritingTo: stdoutURL),
+              let stderrHandle = try? FileHandle(forWritingTo: stderrURL) else {
+            return Result(exitCode: 127, standardOutput: "", standardError: "fichiers temporaires de redirection indisponibles")
+        }
+
         let process = Process()
         process.executableURL = URL(fileURLWithPath: launchPath)
         process.arguments = arguments
-
-        let stdoutPipe = Pipe()
-        let stderrPipe = Pipe()
-        process.standardOutput = stdoutPipe
-        process.standardError = stderrPipe
+        process.standardOutput = stdoutHandle
+        process.standardError = stderrHandle
 
         do {
             try process.run()
         } catch {
+            try? stdoutHandle.close()
+            try? stderrHandle.close()
             return Result(exitCode: 127, standardOutput: "", standardError: error.localizedDescription)
         }
 
-        let stdoutData = stdoutPipe.fileHandleForReading.readDataToEndOfFile()
-        let stderrData = stderrPipe.fileHandleForReading.readDataToEndOfFile()
         process.waitUntilExit()
+        try? stdoutHandle.close()
+        try? stderrHandle.close()
+
+        let stdoutData = fm.contents(atPath: stdoutURL.path) ?? Data()
+        let stderrData = fm.contents(atPath: stderrURL.path) ?? Data()
 
         return Result(
             exitCode: process.terminationStatus,
@@ -59,8 +79,11 @@ enum Shell {
     /// Indispensable pour diskutil, asr et bless.
     @discardableResult
     static func runWithPrivileges(_ launchPath: String, _ arguments: [String], context: String) throws -> Result {
-        let command = ([escape(launchPath)] + arguments.map(escape)).joined(separator: " ")
-        let script = "do shell script \"\(command)\" with administrator privileges"
+        // Chaque argument est cité pour le shell AVANT l'échappement AppleScript :
+        // sans cela, un chemin contenant des espaces (ex. "/Volumes/Install macOS")
+        // est coupé en plusieurs arguments, et les métacaractères sont interprétés.
+        let shellCommand = ([launchPath] + arguments).map(shellQuote).joined(separator: " ")
+        let script = "do shell script \"\(escape(shellCommand))\" with administrator privileges"
         let readable = ([launchPath] + arguments).joined(separator: " ")
         Log.info("$ (admin) \(readable)")
         let result = run("/usr/bin/osascript", ["-e", script])
@@ -70,6 +93,12 @@ enum Shell {
         return result
     }
 
+    /// Cite une valeur pour le shell (quotes simples, quote interne échappée).
+    static func shellQuote(_ value: String) -> String {
+        "'\(value.replacingOccurrences(of: "'", with: "'\\''"))'"
+    }
+
+    /// Échappement pour une chaîne littérale AppleScript.
     static func escape(_ value: String) -> String {
         value
             .replacingOccurrences(of: "\\", with: "\\\\")

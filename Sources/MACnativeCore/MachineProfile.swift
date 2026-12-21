@@ -2,14 +2,14 @@ import Foundation
 
 /// Profil complet de la machine hôte : modèle, board-id, architecture, RAM, GPU.
 /// C'est à partir de ce profil que MACnative « traduit » l'installateur.
-struct MachineProfile {
+public struct MachineProfile {
 
-    enum CPUArchitecture: String, CustomStringConvertible {
+    public enum CPUArchitecture: String, CustomStringConvertible {
         case x86_64
         case i386
         case arm64
 
-        var description: String {
+        public var description: String {
             switch self {
             case .x86_64: return "Intel 64 bits (x86_64)"
             case .i386: return "Intel 32 bits (i386)"
@@ -18,7 +18,7 @@ struct MachineProfile {
         }
     }
 
-    enum IntelFamily: String, CustomStringConvertible {
+    public enum IntelFamily: String, CustomStringConvertible {
         case core2Duo = "Core 2 Duo"
         case core2Quad = "Core 2 Quad"
         case nehalem = "Nehalem (Core i3/i5/i7 1ʳᵉ gén.)"
@@ -34,30 +34,30 @@ struct MachineProfile {
         case appleSilicon = "Apple Silicon"
         case unknown = "Inconnu"
 
-        var description: String { rawValue }
+        public var description: String { rawValue }
     }
 
-    let modelIdentifier: String
-    let marketingName: String
-    let boardID: String?
-    let architecture: CPUArchitecture
-    let cpuBrandString: String
-    let intelFamily: IntelFamily
-    let memoryBytes: UInt64
-    let gpuNames: [String]
-    let macOSVersion: String
+    public let modelIdentifier: String
+    public let marketingName: String
+    public let boardID: String?
+    public let architecture: CPUArchitecture
+    public let cpuBrandString: String
+    public let intelFamily: IntelFamily
+    public let memoryBytes: UInt64
+    public let gpuNames: [String]
+    public let macOSVersion: String
 
     /// Vrai s'il s'agit d'un Mac Intel ancien (pré-2018 approximativement),
     /// c'est-à-dire la cible principale de MACnative.
-    var isLegacyIntel: Bool {
+    public var isLegacyIntel: Bool {
         architecture == .x86_64 || architecture == .i386
     }
 
-    var memoryGB: Int { Int(memoryBytes / (1024 * 1024 * 1024)) }
+    public var memoryGB: Int { Int(memoryBytes / (1024 * 1024 * 1024)) }
 
     // MARK: - Détection
 
-    static func detect() throws -> MachineProfile {
+    public static func detect() throws -> MachineProfile {
         guard let model = shellString("/usr/sbin/sysctl", ["-n", "hw.model"])?
             .trimmingCharacters(in: .whitespacesAndNewlines), !model.isEmpty
         else {
@@ -108,13 +108,13 @@ struct MachineProfile {
 
     private static func detectBoardID() -> String? {
         let raw = Shell.run("/usr/sbin/ioreg", ["-p", "IODeviceTree", "-d", "2", "-k", "board-id"]).combinedOutput
-        if let range = raw.range(of: #"board-id" = <"([A-Za-z0-9\-]+)">"#, options: .regularExpression) {
-            let match = raw[range]
-            if let inner = match.range(of: #"[A-Za-z0-9\-]{8,}"#, options: .regularExpression) {
-                return String(match[inner])
-            }
-        }
-        return nil
+        // On exploite le groupe de capture : une recherche sans groupe pourrait
+        // retourner la littérale « board-id » elle-même au lieu de sa valeur.
+        guard let regex = try? NSRegularExpression(pattern: #"board-id"\s*=\s*<"([A-Za-z0-9-]+)">"#),
+              let match = regex.firstMatch(in: raw, range: NSRange(raw.startIndex..., in: raw)),
+              let range = Range(match.range(at: 1), in: raw)
+        else { return nil }
+        return String(raw[range])
     }
 
     private static func detectGPUs() -> [String] {
@@ -227,7 +227,7 @@ struct MachineProfile {
     }
 
     /// Résumé lisible affiché dans l'interface.
-    var summary: String {
+    public var summary: String {
         var lines: [String] = []
         lines.append("Modèle : \(marketingName) — \(modelIdentifier)")
         if let board = boardID { lines.append("Board-ID : \(board)") }
